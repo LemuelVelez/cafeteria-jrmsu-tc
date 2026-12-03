@@ -33,10 +33,15 @@ class SmsService
 
     public function flush(int $limit = 5): array
     {
-        $stats = ['sent' => 0, 'failed' => 0, 'skipped' => 0, 'rate_limited' => 0];
+        $stats = ['sent' => 0, 'failed' => 0, 'skipped' => 0, 'rate_limited' => 0, 'unconfirmed' => 0];
         // Preserve any existing queued rows while SMS is disabled.
         if (! config(\Config\Sms::class)->enabled) return $stats;
         $db = $this->db();
+        // Do not send messages before the reporting migration is installed: a failed
+        // attempt insert after sending would leave the outbox queued and risk duplicates.
+        if (! $db->tableExists('sms_dispatch_attempts')) {
+            throw new \RuntimeException('SMS reporting migration is required before dispatch.');
+        }
         // Prevent overlapping HTTP senders, without holding a database transaction over the request.
         $lock = (int) $db->query("SELECT GET_LOCK('cafeteria.sms-dispatch',0) held")->getRow('held');
         if ($lock !== 1) return $stats;
@@ -48,6 +53,9 @@ class SmsService
                 $sendAttempted = false;
                 $outcome = 'failed';
                 $changes = [];
+                $httpCode = null;
+                $providerMessageId = null;
+                $attemptedAt = date('Y-m-d H:i:s');
                 try {
                     $user = $db->table('users')->select('phone')->where('id', (int) $row['user_id'])->get()->getRowArray();
                     $phone = self::normalizePhone(FieldEncryption::open($user['phone'] ?? null));
@@ -61,6 +69,8 @@ class SmsService
                         $sendAttempted = true;
                         $result = $this->sendViaSmsApiPh($row, $phone, $config);
                         $outcome = $result['outcome'];
+                        $httpCode = $result['http_code'];
+                        $providerMessageId = $result['provider_message_id'];
                         $changes['last_error'] = $result['error'];
                         if ($outcome === 'sent') {
                             // The gateway accepted the message; final handset delivery is not guaranteed.
@@ -70,7 +80,10 @@ class SmsService
                     }
                 } catch (Throwable $exception) {
                     // Never store provider credentials, phone numbers, or response bodies in error logs.
-                    $changes['last_error'] = 'SMS dispatch failed';
+                    $outcome = $sendAttempted ? 'unconfirmed' : 'failed';
+                    $changes['last_error'] = $sendAttempted
+                        ? 'No reliable API response (connection or timeout error); acceptance unknown. Automatic retry paused to avoid duplicate SMS.'
+                        : 'Local SMS dispatch failed before contacting the provider.';
                     log_message('error', 'SMS dispatch failed for outbox row {id}', ['id' => (int) $row['id']]);
                 }
 
@@ -80,8 +93,22 @@ class SmsService
                     if ($locked && $locked['status'] === 'queued') {
                         $attempts = (int) $locked['attempts'] + (in_array($outcome, ['skipped', 'rate_limited'], true) ? 0 : 1);
                         $changes['attempts'] = $attempts;
-                        $changes['status'] = $outcome === 'sent' ? 'sent' : ($outcome === 'skipped' ? 'skipped' : ($outcome !== 'rate_limited' && $attempts >= 3 ? 'failed' : 'queued'));
+                        $changes['status'] = match ($outcome) {
+                            'sent', 'skipped', 'unconfirmed' => $outcome,
+                            'rate_limited' => 'queued',
+                            default => $attempts >= 3 ? 'failed' : 'queued',
+                        };
                         $db->table('sms_outbox')->where('id', $locked['id'])->update($changes);
+                        // Keep every result, including failures that will be retried and rate limits.
+                        $db->table('sms_dispatch_attempts')->insert([
+                            'sms_outbox_id' => (int) $row['id'],
+                            'attempted_at' => $attemptedAt,
+                            'outcome' => $outcome,
+                            'api_attempted' => $sendAttempted ? 1 : 0,
+                            'http_status' => $httpCode,
+                            'provider_message_id' => $providerMessageId,
+                            'error_reason' => $changes['last_error'] ?? null,
+                        ]);
                         if (! $db->transStatus()) throw new \RuntimeException('Could not update SMS outbox row.');
                         $db->transCommit();
                         $stats[$outcome]++;
@@ -117,26 +144,63 @@ class SmsService
             ],
             'timeout' => $config->timeout,
             'http_errors' => false,
+            'allow_redirects' => false,
         ]);
         $httpCode = $response->getStatusCode();
+        $result = static function (string $outcome, ?string $error = null, ?string $messageId = null) use ($httpCode): array {
+            return ['outcome' => $outcome, 'provider_message_id' => $messageId,
+                'error' => $error, 'http_code' => $httpCode];
+        };
         if ($httpCode === 429) {
-            return ['outcome' => 'rate_limited', 'provider_message_id' => null, 'error' => 'Rate limited by SMS API PH; will retry'];
+            return $result('rate_limited', 'Rate limited by SMS API PH; will retry.');
         }
         $payload = json_decode((string) $response->getBody(), true);
-        if ($httpCode < 200 || $httpCode >= 300 || ! is_array($payload) || ($payload['success'] ?? null) === false) {
-            return ['outcome' => 'failed', 'provider_message_id' => null, 'error' => 'SMS API PH rejected the request (HTTP ' . $httpCode . ')'];
+        if ($httpCode < 200 || $httpCode >= 300) {
+            // Authentication and other client errors are rejected requests. A server
+            // error may have happened after acceptance; do not blindly resend it.
+            if ($httpCode >= 500 || $httpCode === 408) {
+                return $result('unconfirmed', 'SMS API PH returned HTTP ' . $httpCode . '; acceptance unknown, automatic retry paused.');
+            }
+            $reason = match ($httpCode) {
+                401, 403 => 'SMS API PH authentication or permission rejected; check the API key.',
+                400, 422 => 'SMS API PH rejected the request parameters.',
+                404 => 'SMS API PH endpoint not found; check configuration.',
+                402 => 'SMS API PH requires payment or credits.',
+                default => 'SMS API PH rejected the request.',
+            };
+            return $result('failed', $reason . ' (HTTP ' . $httpCode . ')');
         }
-
+        if (! is_array($payload)) {
+            return $result('unconfirmed', 'SMS API PH returned a non-JSON response; acceptance unknown, automatic retry paused.');
+        }
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
         $messageId = null;
         foreach ([$data['id'] ?? null, $data['messageId'] ?? null, $data['message_id'] ?? null,
             $payload['id'] ?? null, $payload['messageId'] ?? null, $payload['message_id'] ?? null] as $candidate) {
-            if (is_scalar($candidate) && (string) $candidate !== '') {
-                $messageId = mb_substr((string) $candidate, 0, 64);
+            // Persist only a bounded opaque identifier, never arbitrary response text.
+            if ((is_string($candidate) || is_int($candidate)) && preg_match('/^[A-Za-z0-9._:-]{1,64}$/D', (string) $candidate)) {
+                $messageId = (string) $candidate;
                 break;
             }
         }
-        return ['outcome' => 'sent', 'provider_message_id' => $messageId, 'error' => null];
+        $statuses = [];
+        foreach ([$payload['status'] ?? null, $data['status'] ?? null] as $status) {
+            if (is_string($status)) $statuses[] = strtolower(trim($status));
+        }
+        $success = $payload['success'] ?? null;
+        $nestedSuccess = $data['success'] ?? null;
+        $explicitFailure = in_array($success, [false, 0, '0', 'false'], true)
+            || in_array($nestedSuccess, [false, 0, '0', 'false'], true)
+            || ! empty($payload['error']) || ! empty($data['error'])
+            || (bool) array_intersect($statuses, ['failed', 'failure', 'error', 'rejected', 'undelivered', 'invalid']);
+        if ($explicitFailure) {
+            return $result('failed', 'SMS API PH reported failure (HTTP ' . $httpCode . ').', $messageId);
+        }
+        if ($success === true || $nestedSuccess === true || $messageId !== null || array_intersect($statuses, ['success', 'accepted', 'queued', 'sent', 'delivered'])) {
+            return $result('sent', null, $messageId);
+        }
+        // A 2xx response without positive evidence is not a successful submission.
+        return $result('unconfirmed', 'SMS API PH returned no recognizable acceptance indicator; automatic retry paused.');
     }
 
     public static function normalizePhone(?string $raw): ?string
