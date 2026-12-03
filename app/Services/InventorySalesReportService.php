@@ -27,7 +27,7 @@ final class InventorySalesReportService
         }
         $settings = (new SettingModel())->getValues(['report_prepared_by_name','report_checked_by_name'],'');
         return ['date'=>$date,'day_label'=>date('l, F d, Y',strtotime($date)),
-            'groups'=>$groups,'credit_total'=>$daily['credit_total'],'grand'=>$grand,
+            'groups'=>$groups,'credit_total'=>$daily['credit_total'],'cash_count_total'=>$daily['cash_count_total'],'grand'=>$grand,
             'prepared_by'=>$settings['report_prepared_by_name'],'checked_by'=>$settings['report_checked_by_name']];
     }
 

@@ -1,0 +1,25 @@
+@page { size: A4 portrait; margin: 12mm; }
+* { box-sizing: border-box; }
+body { color: #000; font: 12px Arial, sans-serif; max-width: 186mm; margin: 12mm auto; padding: 0 4mm; }
+h1 { text-align: center; font-size: 16px; margin: 12px 0 8px; }
+h2 { font-size: 13px; margin: 12px 0 6px; }
+.report-date { text-align: center; margin-bottom: 12px; }
+.report-date span { display: inline-block; min-width: 220px; border-bottom: 1px solid #000; padding: 0 8px 2px; }
+.report-date small { display: block; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; }
+th, td { border: 1px solid #000; padding: 4px 6px; overflow-wrap: anywhere; }
+th { text-align: center; }
+.denominations td:nth-child(2) { text-align: center; }
+.denominations td:last-child, .credits td:nth-child(2), .reconciliation td { text-align: right; }
+.reconciliation th { text-align: left; }
+.reconciliation td { width: 35%; }
+.credits { table-layout: fixed; }
+.credits th:nth-child(2) { width: 25%; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+.signatures { display: flex; gap: 12%; margin: 20px 0 12px; break-inside: avoid; }
+.signatures > div { flex: 1; min-width: 0; }
+.signature-name { font-weight: bold; text-transform: uppercase; text-align: center; border-bottom: 1px solid #000; margin-top: 16px; min-height: 16px; overflow-wrap: anywhere; }
+.record-status { font-size: 10px; color: #333; break-inside: avoid; }
+.d-print-none { margin-bottom: 12px; }
+@media print { body { margin: 0; padding: 0; max-width: none; } .d-print-none { display: none !important; } }

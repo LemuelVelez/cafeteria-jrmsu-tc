@@ -55,13 +55,14 @@ class DailyInventoryService
             foreach(['amount','total_cost','profit'] as $field) if($row[$field]!==null) { $groups[$group]['totals'][$field]+=$row[$field];$totals[$field]+=$row[$field]; }
             if($unitCost===null && $row['amount']!==null) { $groups[$group]['totals']['uncosted_revenue']+=$row['amount'];$totals['uncosted_revenue']+=$row['amount']; }
         }
-        $cash=$db->table('cash_counts')->select('credit_total')->where('business_date',$date)->get()->getRowArray();
+        $cash=$db->table('cash_counts')->select('credit_total,total_cash')->where('business_date',$date)->get()->getRowArray();
         $check=$db->query('SELECT d.*,p.name prepared_name,c.name checked_name FROM daily_inventory_checks d LEFT JOIN users p ON p.id=d.prepared_by LEFT JOIN users c ON c.id=d.checked_by WHERE d.business_date=?',[$date])->getRowArray();
         $changedSinceCheck=false;
         if($check && $check['checked_at']) {
             $changedSinceCheck=(int)($db->query('SELECT COUNT(*) n FROM inventory_movements WHERE created_at>=? AND created_at<? AND id>?',[$start,$end,(int)$check['checked_movement_id']])->getRow('n')??0)>0;
         }
         return ['date'=>$date,'day'=>date('l / F d, Y',strtotime($date)),'groups'=>$groups,'totals'=>$totals,'credit_total'=>(float)($cash['credit_total']??0),
+            'cash_count_total'=>$cash ? (float)$cash['total_cash'] : null,
             'check'=>$check,'changed_since_check'=>$changedSinceCheck];
     }
     public static function validateDate(string $date): void

@@ -2,6 +2,7 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Models\SettingModel;
 use App\Services\CashCountPolicy;
 use App\Services\DailyInventoryService;
 use App\Services\ReportService;
@@ -26,7 +27,8 @@ class CashCountController extends BaseController
         // Exactly the same DATE(created_at) and paid status predicate used in ReportService::sales().
         $expected=(float)(new ReportService($db))->sales($date,$date)['summary']['net_sales'];
         $byCashier=$db->query("SELECT COALESCE(u.name,'Online / unassigned') cashier,COUNT(*) orders,SUM(o.total) total FROM orders o LEFT JOIN users u ON u.id=o.cashier_id WHERE DATE(o.created_at)=? AND o.payment_status='paid' GROUP BY o.cashier_id,u.name ORDER BY cashier",[$date])->getResultArray();
-        return compact('date','row','count','credits','expected','byCashier')+['variance'=>CashCountPolicy::variance($expected,$count['total']),'isAdmin'=>$this->admin()];
+        $signatories=(new SettingModel())->getValues(['report_prepared_by_name','report_checked_by_name'],'');
+        return compact('date','row','count','credits','expected','byCashier','signatories')+['variance'=>CashCountPolicy::variance($expected,$count['total']),'isAdmin'=>$this->admin()];
     }
     public function index(): string { return $this->render('admin/cash/count',$this->data()+['title'=>'Cash Count']); }
     public function printable(): string { return view('admin/cash/print',$this->data()); }
@@ -37,6 +39,10 @@ class CashCountController extends BaseController
             if(!$this->admin() && $date!==date('Y-m-d'))throw new \DomainException('Cashiers can prepare today’s count only.');
             $pieces=$this->request->getPost('pieces')??[];
             if(!is_array($pieces))throw new \DomainException('Invalid cash denominations.');
+            // An empty denomination input means no pieces; other invalid values are rejected by the policy.
+            foreach ($pieces as $denomination=>$value) {
+                if (is_string($value) && trim($value)==='') $pieces[$denomination]=0;
+            }
             $count=CashCountPolicy::count($pieces);
             $names=(array)($this->request->getPost('credit_name')??[]);
             $amounts=(array)($this->request->getPost('credit_amount')??[]);
