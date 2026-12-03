@@ -19,6 +19,7 @@ class SmsDispatch extends BaseCommand
             return;
         }
         $stats = (new SmsService())->flush(5);
+        if ($stats['blocked_reason'] !== null) CLI::write($stats['blocked_reason']);
         CLI::write('SMS: ' . $stats['sent'] . ' API accepted; ' . $stats['failed'] . ' failed; ' . $stats['skipped'] . ' skipped; ' . $stats['rate_limited'] . ' rate limited; ' . $stats['unconfirmed'] . ' unconfirmed (retry paused).');
     }
 }

@@ -17,13 +17,21 @@ $link = static fn(array $changes): string => esc($url . '?' . http_build_query(a
         <div class="col-sm-4">API key <span class="badge text-bg-<?= $keyConfigured ? 'success' : 'danger' ?>"><?= $keyConfigured ? 'Configured' : 'Missing' ?></span></div>
         <div class="col-sm-4">New order SMS <span class="badge text-bg-<?= $settingsEnabled ? 'success' : 'secondary' ?>"><?= $settingsEnabled ? 'Enabled' : 'Disabled' ?></span></div>
     </div>
+    <?php if ($configurationError !== null): ?><p class="text-danger mt-2 mb-0"><?= esc($configurationError) ?></p><?php endif; ?>
     <p class="small text-secondary mt-2 mb-0">Configuration alone does not prove connectivity. This report records actual send attempts, not a live provider health check. Disabling new order SMS stops new queue entries; disabling the SMS service stops dispatch.</p>
 </div>
 <?php if (!$schemaReady): ?>
 <div class="alert alert-warning">SMS attempt reporting requires the latest database migration. Run <code>php spark migrate --all</code> before using the report.</div>
 <?php else: ?>
 <div class="surface-card p-3 mb-3">
-    <h2 class="h5">Latest recorded API activity (all dates)</h2>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h5 mb-0">Latest recorded API activity (all dates)</h2>
+        <form method="post" action="<?= esc(base_url('admin/sms-reports/dispatch'), 'attr') ?>">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn-primary" <?= (!$smsEnabled || $configurationError !== null || $pendingCount === 0) ? 'disabled' : '' ?>>Dispatch next queued SMS</button>
+        </form>
+    </div>
+    <p class="small text-secondary mb-2"><?= esc($pendingCount) ?> queued message(s). Automatic dispatch requires <code>php spark notifications:sms</code> scheduled every minute. The button processes one eligible message; rate limits and retry cooldowns still apply.</p>
     <?php if ($lastApi): ?>
         <div class="d-flex flex-wrap gap-3 align-items-center">
             <span class="badge text-bg-<?= esc($colors[$lastApi['outcome']] ?? 'secondary', 'attr') ?>"><?= esc(['sent'=>'API accepted','failed'=>'Failed','rate_limited'=>'Rate limited','unconfirmed'=>'Acceptance unconfirmed'][$lastApi['outcome']] ?? $lastApi['outcome']) ?></span>
@@ -33,7 +41,7 @@ $link = static fn(array $changes): string => esc($url . '?' . http_build_query(a
     <?php else: ?><p class="mb-1">No API attempts recorded since reporting was installed.</p><?php endif; ?>
     <p class="small mb-0 mt-2">Last recorded API acceptance: <strong><?= esc($lastAccepted['attempted_at'] ?? 'None recorded') ?></strong></p>
 </div>
-<div class="alert alert-info small">API accepted means the gateway acknowledged the submission, not that the recipient's phone received it. Delivery receipts are not available in the current integration. Unconfirmed responses are not automatically retried to avoid duplicate messages. Existing failures may be retried up to three counted attempts; rate limits remain queued.</div>
+<div class="alert alert-info small">API accepted means the gateway acknowledged the submission, not that the recipient's phone received it. Delivery receipts are not available in the current integration. Unconfirmed responses are not automatically retried to avoid duplicate messages. Queued failures may be retried up to three counted attempts, with a one-minute backoff. Rate limits remain queued. Historical failed messages are not automatically resent because their original acceptance is unknown. Outdated order notifications are skipped.</div>
 <div class="d-flex gap-2 mb-3">
     <a class="btn <?= $mode === 'attempts' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $link(['view'=>'attempts','status'=>'']) ?>">Dispatch attempts</a>
     <a class="btn <?= $mode === 'messages' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $link(['view'=>'messages','status'=>'']) ?>">Message history / queue</a>
@@ -54,12 +62,12 @@ $link = static fn(array $changes): string => esc($url . '?' . http_build_query(a
     <?php endforeach; ?>
 </div>
 <?php if ($mode === 'messages'): ?>
-<p class="small text-secondary">Includes pre-existing outbox records. Historical sent entries were recorded by the older sender and may lack reliable acceptance evidence or attempt details. Attempts shown exclude rate limits and skips.</p>
+<p class="small text-secondary">Includes pre-existing outbox records. Historical sent entries were recorded by the older sender and may lack reliable acceptance evidence or attempt details. Attempts shown exclude rate limits and skips. Older generic failure reasons were recorded before detailed logging and cannot be reconstructed. Select Dispatch attempts for newly recorded HTTP and transport diagnostics.</p>
 <?php else: ?>
 <p class="small text-secondary">Every recorded dispatch result is included, even failures before a later successful retry. Phone numbers, message content, raw API responses and credentials are not displayed or exported.</p>
 <?php endif; ?>
 <div class="surface-card table-card"><div class="table-responsive"><table class="table align-middle mb-0">
-<thead><tr><th><?= $mode === 'attempts' ? 'Attempted at' : 'Created at' ?></th><th>SMS ID / Order / User</th><th>Event</th><th>Status</th><?php if ($mode === 'attempts'): ?><th>HTTP / API</th><th>Current message status</th><?php else: ?><th>Attempts</th><th>Accepted / legacy sent at</th><?php endif; ?><th>Provider message ID</th><th>Reason</th></tr></thead>
+<thead><tr><th><?= $mode === 'attempts' ? 'Attempted at' : 'Created at' ?></th><th>SMS ID / Order / User</th><th>Event</th><th>Status</th><?php if ($mode === 'attempts'): ?><th>HTTP / API</th><th>Current message status</th><?php else: ?><th>Attempts</th><th>Accepted / legacy sent at</th><?php endif; ?><th>Provider message ID</th><th style="min-width: 15rem">Reason</th></tr></thead>
 <tbody>
 <?php foreach ($rows as $row): ?>
 <tr><td class="text-nowrap"><?= esc($row['recorded_at']) ?></td><td class="text-nowrap">SMS #<?= esc($row['message_id'] ?? $row['id']) ?><br><small>Order <?= esc($row['order_id'] ?? '—') ?> · User <?= esc($row['user_id']) ?></small></td><td><?= esc($row['event']) ?></td>

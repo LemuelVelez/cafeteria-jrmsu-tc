@@ -62,6 +62,7 @@ $routes->group('admin', ['filter' => ['auth', 'active', 'role:admin']], static f
     $routes->post('inventory/reconcile', 'Admin\InventoryController::reconcile');
     $routes->get('audit-logs', 'Admin\AuditLogController::index');
     $routes->get('sms-reports', 'Admin\SmsReportController::index');
+    $routes->post('sms-reports/dispatch', 'Admin\SmsReportController::dispatch');
     $routes->get('reports/export/(:segment)', 'Admin\ReportController::export/$1');
     $routes->post('customers/(:num)/reveal-phone', 'Admin\CustomerController::revealPhone/$1');
     $routes->get('costing', 'Admin\CostingController::index');

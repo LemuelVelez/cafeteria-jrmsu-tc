@@ -4,6 +4,8 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Models\SettingModel;
+use App\Services\SmsService;
+use App\Services\AuditLogService;
 
 class SmsReportController extends BaseController
 {
@@ -26,7 +28,7 @@ class SmsReportController extends BaseController
         $settingsEnabled = (string) (new SettingModel())->getValue('sms_order_notifications', '0') === '1';
         $data = ['title' => 'SMS Reports', 'filters' => $filters, 'labels' => $labels,
             'smsEnabled' => $config->enabled, 'keyConfigured' => $config->apiKey !== '',
-            'settingsEnabled' => $settingsEnabled, 'schemaReady' => $db->tableExists('sms_dispatch_attempts')];
+            'settingsEnabled' => $settingsEnabled, 'configurationError' => SmsService::configurationError($config), 'schemaReady' => $db->tableExists('sms_dispatch_attempts')];
         if (! $data['schemaReady']) return $this->render('admin/sms_reports/index', $data);
 
         // Date ranges apply to dispatch time for attempts and creation time for messages.
@@ -75,9 +77,29 @@ class SmsReportController extends BaseController
         $lastAccepted = $db->table('sms_dispatch_attempts')->select('attempted_at')->where('outcome', 'sent')
             ->orderBy('id', 'DESC')->limit(1)->get()->getRowArray();
         return $this->render('admin/sms_reports/index', $data + [
+            'pendingCount' => $db->table('sms_outbox')->where('status', 'queued')->where('attempts <', 3)->countAllResults(),
             'counts' => $counts, 'rows' => $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray(),
             'total' => $total, 'page' => $page, 'pages' => $pages, 'lastApi' => $lastApi, 'lastAccepted' => $lastAccepted,
         ]);
+    }
+
+    public function dispatch()
+    {
+        $redirect = redirect()->to('/admin/sms-reports?view=attempts');
+        try {
+            (new AuditLogService())->record('sms_queue_dispatch_requested');
+            $stats = (new SmsService())->flush(1);
+            if ($stats['blocked_reason'] !== null) return $redirect->with('error', $stats['blocked_reason']);
+            if ($stats['sent'] > 0) return $redirect->with('success', 'SMS API accepted one queued message. Handset delivery is not confirmed.');
+            if ($stats['failed'] || $stats['unconfirmed'] || $stats['rate_limited']) {
+                return $redirect->with('error', 'SMS was not confirmed as accepted. See the latest dispatch attempt for the reason.');
+            }
+            if ($stats['skipped']) return $redirect->with('success', 'One ineligible or stale message was skipped. No SMS sent.');
+            return $redirect->with('success', 'No eligible queued SMS is due. Check the message history or wait for retry cooldown.');
+        } catch (\Throwable $e) {
+            log_message('error', 'Admin SMS dispatch unavailable: {class}', ['class' => get_class($e)]);
+            return $redirect->with('error', 'SMS dispatch unavailable. Check migration, database access and server configuration.');
+        }
     }
 
     private function date(mixed $value): string

@@ -17,6 +17,6 @@ class Sms extends BaseConfig
         $this->enabled = (string) env('SMS_ENABLED', '0') === '1';
         $this->apiKey = trim((string) env('SMSAPIPH_API_KEY', ''));
         $this->endpoint = trim((string) env('SMSAPIPH_ENDPOINT', 'https://smsapiph.onrender.com/api/v1/send/sms'));
-        $this->timeout = (int) env('SMS_TIMEOUT', 15);
+        $this->timeout = max(5, min(60, (int) env('SMS_TIMEOUT', 45)));
     }
 }
