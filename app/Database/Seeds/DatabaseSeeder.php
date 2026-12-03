@@ -3,6 +3,7 @@
 namespace App\Database\Seeds;
 
 use App\Services\NutritionCatalogAudit;
+use App\Services\RealMenuCatalog;
 use App\Services\DemoProductNutritionCatalog;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Seeder;
@@ -34,8 +35,10 @@ class DatabaseSeeder extends Seeder
         'RecipeSeeder',
         'SettingSeeder',
         'OperationalSettingsSeeder',
-        'PromoSeeder',
         'NotificationSeeder',
+        'RealMenuCategorySeeder',
+        'RealMenuProductSeeder',
+        'ReportSignatorySettingsSeeder',
     ];
 
     /**
@@ -49,6 +52,7 @@ class DatabaseSeeder extends Seeder
         'CounterItemCatalogSeeder',
         'CafeteriaMenuCatalogSeeder',
         'RandomNutritionSeeder',
+        'PromoSeeder',
     ];
 
     /**
@@ -150,8 +154,10 @@ class DatabaseSeeder extends Seeder
                 'email_order_notifications',
             ]),
             'OperationalSettingsSeeder' => self::hasAllValues($db, 'settings', 'setting_key', array_keys(OperationalSettingsSeeder::DEFAULTS)),
-            'PromoSeeder' => self::hasAllValues($db, 'promos', 'code', ['WELCOME10']),
             'NotificationSeeder' => self::notificationSeedIsSatisfied($db),
+            'RealMenuCategorySeeder' => $db->table('categories')->whereIn('slug',array_keys(RealMenuCatalog::CATEGORIES))->where('is_active',1)->where('deleted_at',null)->countAllResults() === count(RealMenuCatalog::CATEGORIES),
+            'RealMenuProductSeeder' => self::realMenuProductsSatisfied($db),
+            'ReportSignatorySettingsSeeder' => self::hasAllValues($db,'settings','setting_key',array_keys(ReportSignatorySettingsSeeder::DEFAULTS)),
             default => false,
         };
     }
@@ -189,6 +195,15 @@ class DatabaseSeeder extends Seeder
             ->countAllResults();
 
         return $count === count($values);
+    }
+
+    private static function realMenuProductsSatisfied(BaseConnection $db): bool
+    {
+        $slugs = RealMenuCatalog::slugs();
+        $row = $db->table('products p')->select('COUNT(DISTINCT p.id) AS matched', false)
+            ->join('inventory_movements m','m.product_id=p.id')->whereIn('p.slug',$slugs)
+            ->where('p.deleted_at',null)->get()->getRowArray();
+        return (int)($row['matched']??0) === count($slugs);
     }
 
     private static function productSeedIsSatisfied(BaseConnection $db): bool

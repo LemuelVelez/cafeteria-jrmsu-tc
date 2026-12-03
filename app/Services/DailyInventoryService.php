@@ -45,6 +45,7 @@ class DailyInventoryService
                 ($product['standard_unit_cost']!==null?(float)$product['standard_unit_cost']:null);
             $row=DailyInventoryPolicy::calculate($begin,$additional,$withdrawn,$balance,$pos,$product,$unitCost);
             $row+=['product_id'=>$id,'name'=>$product['name'],'unit'=>$product['stock_unit'],'category'=>$product['category_name'],
+                'price'=>(float)$product['price'],'category_id'=>(int)$product['category_id'],
                 'ending_source'=>$counted?'counted':'system','price_label'=>BundlePricePolicy::label($product),
                 'remarks'=>implode('; ',$remarks),'cost_status'=>$unitCost===null?'uncosted':($costData['cost_status']==='complete'?'recipe':'standard')];
             $group=$product['category_name'];

@@ -26,6 +26,7 @@
         <div class="report-toolbar-field"><label class="form-label" for="report-from">From</label><input id="report-from" class="form-control" type="date" name="from" value="<?= esc($from, 'attr') ?>"></div>
         <div class="report-toolbar-field"><label class="form-label" for="report-to">To</label><input id="report-to" class="form-control" type="date" name="to" value="<?= esc($to, 'attr') ?>"></div>
         <div class="report-toolbar-actions">
+            <a class="btn btn-outline-primary" href="<?= esc(base_url('admin/reports/inventory-sales'),'attr') ?>">Inventory &amp; Sales Report</a>
             <button class="btn btn-primary" type="submit">Apply</button>
             <button class="btn btn-outline-secondary report-print" type="button" data-print-page data-no-icon aria-label="Print report" title="Print report"><i class="bi bi-printer" aria-hidden="true"></i></button>
             <a class="btn btn-outline-primary report-export" href="<?= esc(base_url('admin/reports/export/'.$active) . '?' . http_build_query(['from' => $from, 'to' => $to]), 'attr') ?>"><i class="bi bi-download me-1" aria-hidden="true"></i>Export current tab CSV</a>

@@ -3,26 +3,38 @@
     const form = document.getElementById('productForm');
     const modal = document.getElementById('productModal');
     if (!form || !modal) return;
-    const stockGroup = form.querySelector('[data-initial-stock-group]');
+    const customGroup = form.querySelector('[data-custom-name-group]');
     const nutritionFields = ['serving_size','calories','protein_g','carbohydrates_g','fat_g','sugar_g','fiber_g','sodium_mg'];
-    const setInitialStockMode = (create) => {
-        stockGroup.hidden = !create;
-        form.elements.stock.disabled = !create;
-        form.elements.stock.required = create;
+    const setCustomName = (show, value = '') => {
+        customGroup.hidden = !show;
+        form.elements.custom_name.disabled = !show;
+        form.elements.custom_name.required = show;
+        form.elements.custom_name.value = value;
     };
+    form.elements.name.addEventListener('change', () => {
+        const option = form.elements.name.selectedOptions[0];
+        setCustomName(option.value === '__other__');
+        if (!option.dataset.categorySlug) return;
+        const category = Array.from(form.elements.category_id.options).find(item => item.dataset.slug === option.dataset.categorySlug);
+        form.elements.category_id.value = category ? category.value : '';
+        form.elements.price.value = option.dataset.price;
+        form.elements.stock_unit.value = option.dataset.stockUnit;
+        form.elements.is_available.checked = option.dataset.price !== '';
+    });
     const resetForm = () => {
         form.reset(); form.action = form.dataset.baseAction;
         form.elements.is_available.checked = true; form.elements.reorder_level.value = 5; form.elements.max_stock.value = 50;
         form.querySelectorAll('input[name="allergen_ids[]"]').forEach((checkbox) => { checkbox.checked = false; });
         const legacy = form.querySelector('[data-legacy-allergens]');
         if (legacy) legacy.textContent = '';
-        setInitialStockMode(true);
+        form.elements.name.value = '';
+        setCustomName(false);
     };
     document.querySelector('[data-create-product]')?.addEventListener('click', resetForm);
     document.querySelectorAll('[data-edit-product]').forEach((button) => button.addEventListener('click', () => {
         const product = JSON.parse(button.dataset.editProduct || '{}');
         form.action = `${form.dataset.baseAction}/${product.id}`;
-        ['name','category_id','description','price','standard_unit_cost','stock_unit','bundle_quantity','bundle_price','sku','barcode','reorder_level','max_stock',...nutritionFields].forEach((name) => { if (form.elements[name]) form.elements[name].value = product[name] ?? ''; });
+        ['category_id','description','price','standard_unit_cost','stock_unit','sku','barcode','reorder_level','max_stock',...nutritionFields].forEach((name) => { if (form.elements[name]) form.elements[name].value = product[name] ?? ''; });
         form.elements.image.value = '';
         form.elements.image_url.value = /^https:\/\//i.test(String(product.image || '')) ? product.image : ''; 
         ['is_available','is_featured','is_healthy_choice'].forEach((name) => { form.elements[name].checked = Number(product[name]) === 1; });
@@ -32,7 +44,9 @@
         form.querySelectorAll('input[name="allergen_ids[]"]').forEach((checkbox) => {
             checkbox.checked = assigned.includes(Number(checkbox.value));
         });
-        setInitialStockMode(false);
+        const inCatalog = Array.from(form.elements.name.options).some(option => option.dataset.categorySlug && option.value === product.name);
+        form.elements.name.value = inCatalog ? product.name : '__other__';
+        setCustomName(!inCatalog, inCatalog ? '' : (product.name || ''));
         bootstrap.Modal.getOrCreateInstance(modal).show();
     }));
     form.querySelector('[data-generate-barcode]')?.addEventListener('click', () => {

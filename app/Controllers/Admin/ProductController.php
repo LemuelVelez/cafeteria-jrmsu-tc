@@ -22,9 +22,10 @@ class ProductController extends BaseController
         (new \App\Services\AllergenService())->attach($products);
         return $this->render('admin/products/index', [
             'products' => $products,
+            'catalog' => \App\Services\RealMenuCatalog::all(),
             'stockSettings' => \App\Services\StockLevelPolicy::settings(),
             'allergenOptions' => (new \App\Services\AllergenService())->options(),
-            'categories' => (new CategoryModel())->where('is_active', 1)->orderBy('name')->findAll(),
+            'categories' => (new CategoryModel())->where('is_active', 1)->orderBy('sort_order')->orderBy('name')->findAll(),
         ]);
     }
 
@@ -55,34 +56,28 @@ class ProductController extends BaseController
             }
         }
 
-        $initialStock = $id === null ? filter_var($this->request->getPost('stock'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) : null;
-        if ($id === null && $initialStock === false) {
-            return redirect()->to('/admin/products')->withInput()->with('error', 'Initial stock must be zero or greater.');
-        }
-
         $reorder = filter_var($this->request->getPost('reorder_level'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         $par = filter_var($this->request->getPost('max_stock'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($reorder === false || $par === false || $par < $reorder) {
             return redirect()->to('/admin/products')->withInput()->with('error', 'Full stock must be at least 1 and no less than the reorder level.');
         }
 
-        $bundleQuantity = $this->nullablePost('bundle_quantity');
-        $bundlePrice = $this->nullablePost('bundle_price');
+        $initialStock = $id === null ? (int)$par : null;
+        $name = trim((string)$this->request->getPost('name'));
+        if ($name === '__other__') $name = trim((string)$this->request->getPost('custom_name'));
+        if ($name === '') return redirect()->to('/admin/products')->withInput()->with('error', 'Select a product or enter a name.');
         $standardCost = $this->nullablePost('standard_unit_cost');
         $stockUnit = (string)$this->request->getPost('stock_unit');
-        if (($bundleQuantity === null) !== ($bundlePrice === null)
-            || ($bundleQuantity !== null && (filter_var($bundleQuantity, FILTER_VALIDATE_INT) === false || (int)$bundleQuantity < 2))
-            || ($bundlePrice !== null && (!is_numeric($bundlePrice) || (float)$bundlePrice < 0))
-            || ($standardCost !== null && (!is_numeric($standardCost) || (float)$standardCost < 0))
+        if (($standardCost !== null && (!is_numeric($standardCost) || (float)$standardCost < 0))
             || !in_array($stockUnit, ['pcs','servings'], true)) {
-            return redirect()->to('/admin/products')->withInput()->with('error','Check the stock unit, standard cost and paired bundle fields.');
+            return redirect()->to('/admin/products')->withInput()->with('error','Check the stock unit and standard cost.');
         }
         $data = [
             'stock_unit'=>$stockUnit,'standard_unit_cost'=>$standardCost,
-            'bundle_quantity'=>$bundleQuantity,'bundle_price'=>$bundlePrice,
+            'bundle_quantity'=>null,'bundle_price'=>null,
             'category_id' => (int) $categoryId,
-            'name' => trim((string) $this->request->getPost('name')),
-            'slug' => url_title((string) $this->request->getPost('name'), '-', true),
+            'name' => $name,
+            'slug' => url_title($name, '-', true),
             'sku' => $sku,
             'barcode' => $barcode,
             'description' => trim((string) $this->request->getPost('description')),

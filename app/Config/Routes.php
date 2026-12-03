@@ -100,10 +100,10 @@ $routes->group('admin', ['filter' => ['auth', 'active', 'role:admin']], static f
     $routes->get('riders', 'Admin\\RiderController::index');
     $routes->post('riders', 'Admin\\RiderController::save');
     $routes->post('riders/(:num)/status', 'Admin\\RiderController::status/$1');
-    $routes->get('promos', 'Admin\\PromoController::index');
-    $routes->post('promos', 'Admin\\PromoController::save');
-    $routes->post('promos/(:num)', 'Admin\\PromoController::save/$1');
     $routes->get('reports', 'Admin\\ReportController::index');
+    $routes->get('reports/inventory-sales', 'Admin\InventorySalesReportController::index');
+    $routes->get('reports/inventory-sales/print', 'Admin\InventorySalesReportController::printable');
+    $routes->get('reports/inventory-sales/export', 'Admin\InventorySalesReportController::export');
     $routes->get('reports/daily/print', 'Admin\DailyInventoryController::printable');
     $routes->get('reports/daily/export', 'Admin\DailyInventoryController::export');
     $routes->post('reports/daily/action', 'Admin\DailyInventoryController::action');

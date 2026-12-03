@@ -36,7 +36,6 @@ class CounterItemCatalogSeeder extends Seeder
                     $data=['category_id'=>$categoryId,'name'=>$name,'slug'=>$itemSlug,'description'=>'',
                         'price'=>$price??0,'stock_unit'=>$unit,'is_available'=>($price!==null&&!$confirm)?1:0,
                         'reorder_level'=>0,'max_stock'=>50,'created_at'=>date('Y-m-d H:i:s'),'updated_at'=>date('Y-m-d H:i:s')];
-                    if($name==='Lumpia') {$data['bundle_quantity']=3;$data['bundle_price']=20;$data['price']=0;$data['is_available']=1;}
                     $db->table('products')->insert($data);
                 }
             }
