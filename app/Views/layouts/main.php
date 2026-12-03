@@ -19,8 +19,17 @@ $menus = [
 $items = $menus[$role] ?? [];
 $nav = static function (array $items, string $path): string {
     $html = '';
+    $currentPath = '/' . trim($path, '/');
+    $activeHref = null;
+    // Prefer the most specific matching menu, respecting route segment boundaries.
+    foreach ($items as [$href]) {
+        if (($currentPath === $href || str_starts_with($currentPath, $href . '/'))
+            && ($activeHref === null || strlen($href) > strlen($activeHref))) {
+            $activeHref = $href;
+        }
+    }
     foreach ($items as [$href, $icon, $label]) {
-        $active = str_starts_with('/' . trim($path, '/'), $href) ? ' active' : '';
+        $active = $href === $activeHref ? ' active' : '';
         $badge = $label === 'Orders' && in_array((session()->get('user')['role'] ?? null), ['admin', 'cashier'], true) ? '<span class="badge text-bg-warning ms-auto" data-pending-orders hidden>0</span>' : '';
         $html .= '<a class="nav-link' . $active . '" href="' . base_url(ltrim($href, '/')) . '"><span class="sidebar-nav-icon"><i class="bi ' . esc($icon, 'attr') . '" aria-hidden="true"></i></span><span>' . esc($label) . '</span>' . $badge . '</a>';
     }
