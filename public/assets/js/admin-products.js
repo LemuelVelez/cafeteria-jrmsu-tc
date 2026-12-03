@@ -4,51 +4,82 @@
     const modal = document.getElementById('productModal');
     if (!form || !modal) return;
     const customGroup = form.querySelector('[data-custom-name-group]');
+    const field = (name) => form.elements.namedItem(name);
+    const nameSelect = field('name');
+    const customName = field('custom_name');
     const nutritionFields = ['serving_size','calories','protein_g','carbohydrates_g','fat_g','sugar_g','fiber_g','sodium_mg'];
     const setCustomName = (show, value = '') => {
-        customGroup.hidden = !show;
-        form.elements.custom_name.disabled = !show;
-        form.elements.custom_name.required = show;
-        form.elements.custom_name.value = value;
+        if (customGroup) customGroup.hidden = !show;
+        if (!customName) return;
+        customName.disabled = !show;
+        customName.required = show;
+        customName.value = value;
     };
-    form.elements.name.addEventListener('change', () => {
-        const option = form.elements.name.selectedOptions[0];
-        setCustomName(option.value === '__other__');
-        if (!option.dataset.categorySlug) return;
-        const category = Array.from(form.elements.category_id.options).find(item => item.dataset.slug === option.dataset.categorySlug);
-        form.elements.category_id.value = category ? category.value : '';
-        form.elements.price.value = option.dataset.price;
-        form.elements.stock_unit.value = option.dataset.stockUnit;
-        form.elements.is_available.checked = option.dataset.price !== '';
+    nameSelect?.addEventListener('change', () => {
+        const option = nameSelect.selectedOptions[0];
+        setCustomName(option?.value === '__other__');
+        if (!option?.dataset.categorySlug) return;
+        const categorySelect = field('category_id');
+        const category = Array.from(categorySelect.options).find(item => item.dataset.slug === option.dataset.categorySlug);
+        categorySelect.value = category ? category.value : '';
+        field('price').value = option.dataset.price;
+        field('stock_unit').value = option.dataset.stockUnit;
+        field('is_available').checked = option.dataset.price !== '';
     });
+    const setValue = (name, value) => {
+        const control = field(name);
+        if (control) control.value = value ?? '';
+    };
     const resetForm = () => {
-        form.reset(); form.action = form.dataset.baseAction;
-        form.elements.is_available.checked = true; form.elements.reorder_level.value = 5; form.elements.max_stock.value = 50;
-        form.querySelectorAll('input[name="allergen_ids[]"]').forEach((checkbox) => { checkbox.checked = false; });
+        form.reset();
+        form.action = form.dataset.baseAction;
+        field('is_available').checked = true;
+        setValue('reorder_level', 5);
+        setValue('max_stock', 50);
+        form.querySelectorAll('input[name="allergen_ids[]"]').forEach(checkbox => { checkbox.checked = false; });
         const legacy = form.querySelector('[data-legacy-allergens]');
         if (legacy) legacy.textContent = '';
-        form.elements.name.value = '';
+        setValue('name', '');
         setCustomName(false);
     };
-    document.querySelector('[data-create-product]')?.addEventListener('click', resetForm);
-    document.querySelectorAll('[data-edit-product]').forEach((button) => button.addEventListener('click', () => {
-        const product = JSON.parse(button.dataset.editProduct || '{}');
-        form.action = `${form.dataset.baseAction}/${product.id}`;
-        ['category_id','description','price','standard_unit_cost','stock_unit','sku','barcode','reorder_level','max_stock',...nutritionFields].forEach((name) => { if (form.elements[name]) form.elements[name].value = product[name] ?? ''; });
-        form.elements.image.value = '';
-        form.elements.image_url.value = /^https:\/\//i.test(String(product.image || '')) ? product.image : ''; 
-        ['is_available','is_featured','is_healthy_choice'].forEach((name) => { form.elements[name].checked = Number(product[name]) === 1; });
-        const legacy = form.querySelector('[data-legacy-allergens]');
-        if (legacy) legacy.textContent = product.allergens ? `Original text: ${product.allergens}` : '';
-        const assigned = product.allergen_ids || [];
-        form.querySelectorAll('input[name="allergen_ids[]"]').forEach((checkbox) => {
-            checkbox.checked = assigned.includes(Number(checkbox.value));
-        });
-        const inCatalog = Array.from(form.elements.name.options).some(option => option.dataset.categorySlug && option.value === product.name);
-        form.elements.name.value = inCatalog ? product.name : '__other__';
-        setCustomName(!inCatalog, inCatalog ? '' : (product.name || ''));
-        bootstrap.Modal.getOrCreateInstance(modal).show();
-    }));
+    // Bootstrap passes the clicked trigger as relatedTarget. Populate before showing,
+    // and never leave an invalid edit pointing at the create endpoint.
+    modal.addEventListener('show.bs.modal', (event) => {
+        const button = event.relatedTarget;
+        if (!button?.hasAttribute('data-edit-product')) {
+            resetForm();
+            return;
+        }
+        try {
+            const product = JSON.parse(button.dataset.editProduct || '{}');
+            const id = String(product.id ?? '');
+            if (!/^[1-9][0-9]*$/.test(id) || !nameSelect || !customName) {
+                throw new Error('Invalid product data or missing product fields.');
+            }
+            resetForm();
+            form.action = `${form.dataset.baseAction}/${id}`;
+            ['category_id','description','price','standard_unit_cost','stock_unit','sku','barcode','reorder_level','max_stock',...nutritionFields].forEach(name => setValue(name, product[name]));
+            setValue('image', '');
+            setValue('image_url', /^https:\/\//i.test(String(product.image || '')) ? product.image : '');
+            ['is_available','is_featured','is_healthy_choice'].forEach(name => {
+                const control = field(name);
+                if (control) control.checked = Number(product[name]) === 1;
+            });
+            const legacy = form.querySelector('[data-legacy-allergens]');
+            if (legacy) legacy.textContent = product.allergens ? `Original text: ${product.allergens}` : '';
+            const assigned = new Set(Array.isArray(product.allergen_ids) ? product.allergen_ids.map(Number) : []);
+            form.querySelectorAll('input[name="allergen_ids[]"]').forEach(checkbox => {
+                checkbox.checked = assigned.has(Number(checkbox.value));
+            });
+            const inCatalog = Array.from(nameSelect.options).some(option => option.dataset.categorySlug && option.value === product.name);
+            nameSelect.value = inCatalog ? product.name : '__other__';
+            setCustomName(!inCatalog, inCatalog ? '' : (product.name || ''));
+        } catch (error) {
+            event.preventDefault();
+            console.error('Unable to load product for editing.', error);
+            window.alert('Unable to load this product. Refresh the page and try again.');
+        }
+    });
     form.querySelector('[data-generate-barcode]')?.addEventListener('click', () => {
         const sku = String(form.elements.sku.value || '').trim();
         if (!sku) { form.elements.sku.focus(); alert('Enter an SKU first.'); return; }
