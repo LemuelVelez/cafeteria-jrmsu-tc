@@ -3,9 +3,9 @@
 <?php
 $landingImages = [
     'hero' => 'https://images.unsplash.com/photo-1489710020360-66e504159b43?fm=webp&q=75&w=1920&h=1080&fit=crop',
-    'step-browse' => 'https://images.unsplash.com/photo-1545324053-41b04f1a8e8a?fm=webp&q=75&w=800&h=600&fit=crop',
-    'step-order' => 'https://images.unsplash.com/photo-1642616128754-7d026f979317?fm=webp&q=75&w=800&h=600&fit=crop',
-    'step-track' => 'https://images.unsplash.com/photo-1695654390723-479197a8c4a3?fm=webp&q=75&w=800&h=600&fit=crop',
+    'step-browse' => 'https://images.unsplash.com/photo-1545324053-41b04f1a8e8a?fm=webp&q=75&w=480&h=360&fit=crop',
+    'step-order' => 'https://images.unsplash.com/photo-1642616128754-7d026f979317?fm=webp&q=75&w=480&h=360&fit=crop',
+    'step-track' => 'https://images.unsplash.com/photo-1695654390723-479197a8c4a3?fm=webp&q=75&w=480&h=360&fit=crop',
 ];
 ?>
 
@@ -68,7 +68,7 @@ $landingImages = [
             ] as $index => [$icon, $heading, $text, $image, $alt]): ?>
                 <div class="col-md-4">
                     <div class="surface-card landing-step-card h-100">
-                        <img class="landing-step-image" src="<?= esc($image, 'attr') ?>" alt="<?= esc($alt) ?>" width="800" height="600" loading="lazy" decoding="async">
+                        <img class="landing-step-image" src="<?= esc($image, 'attr') ?>" alt="<?= esc($alt) ?>" width="480" height="360" loading="lazy" decoding="async">
                         <div class="p-4">
                             <div class="feature-icon mb-4"><i class="bi <?= $icon ?>"></i></div>
                             <div class="small text-primary fw-bold mb-2">0<?= $index + 1 ?></div>
@@ -99,10 +99,10 @@ $landingImages = [
 
         <div class="row g-4">
             <?php if ($products): foreach ($products as $product): ?>
-                <div class="col-sm-6 col-lg-4">
+                <div class="col-6 col-md-4 col-lg-3">
                     <article class="product-card landing-product-card bg-white">
                         <?php $image = product_image($product); ?>
-                        <img class="product-image landing-product-image" src="<?= esc($image['url'], 'attr') ?>" alt="<?= esc($image['alt'], 'attr') ?>" width="800" height="600" loading="lazy" decoding="async" data-fallback-src="<?= esc($image['fallback'], 'attr') ?>">
+                        <img class="product-image landing-product-image" src="<?= esc($image['url'], 'attr') ?>" alt="<?= esc($image['alt'], 'attr') ?>" width="480" height="360" loading="lazy" decoding="async" data-fallback-src="<?= esc($image['fallback'], 'attr') ?>">
                         <div class="p-4">
                             <div class="small text-secondary mb-2"><?= esc($product['category_name']) ?></div>
                             <div class="d-flex justify-content-between gap-3">

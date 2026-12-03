@@ -54,7 +54,7 @@
             $productImage = $image['url'];
             $productImageAlt = $image['alt'];
             ?>
-            <div class="col-sm-6 col-xl-4" data-product-column>
+            <div class="col-6 col-md-4 col-xl-3" data-product-column>
                 <article
                     class="product-card bg-white<?= $availability['available'] ? '' : ' is-sold-out' ?>"
                     data-product-card
@@ -68,7 +68,7 @@
                     data-product-image="<?= esc($productImage, 'attr') ?>"
                 >
                     <div class="product-media">
-                        <img class="product-image" src="<?= esc($productImage, 'attr') ?>" alt="<?= esc($productImageAlt, 'attr') ?>" width="800" height="600" loading="lazy" decoding="async" data-fallback-src="<?= esc($image['fallback'], 'attr') ?>">
+                        <img class="product-image" src="<?= esc($productImage, 'attr') ?>" alt="<?= esc($productImageAlt, 'attr') ?>" width="480" height="360" loading="lazy" decoding="async" data-fallback-src="<?= esc($image['fallback'], 'attr') ?>">
                         <span class="product-category-badge"><?= esc($product['category_name']) ?></span>
                         <span class="product-availability-badge <?= esc($availability['cssClass'], 'attr') ?>"><i class="bi <?= esc($availability['icon'], 'attr') ?>" aria-hidden="true"></i><span><?= esc($availability['label']) ?></span></span>
                     </div>

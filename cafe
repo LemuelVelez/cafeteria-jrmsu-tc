@@ -31,6 +31,7 @@ Usage:
   cafe db seed               Run and verify all registered seeders
   cafe db refresh            Rebuild and reseed the database
   cafe db backup             Create a verified gzip database backup
+  cafe db clean   Remove old accounts/orders, keep master data (backs up first)
   cafe db restore FILE       Restore an existing verified backup
   cafe db restore-check      Verify a backup in a disposable scratch database
   cafe test                  Run PHPUnit tests
@@ -212,6 +213,10 @@ case "$command_name:$subcommand" in
     db:backup)
         ensure_php_dependencies
         php spark db:backup
+        ;;
+    db:clean)
+        ensure_php_dependencies
+        php spark cafe:clean "${@:3}"
         ;;
     db:restore-check)
         ensure_php_dependencies

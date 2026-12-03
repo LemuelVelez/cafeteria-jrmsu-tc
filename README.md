@@ -56,6 +56,8 @@ cafe db migrate
 cafe db seed
 cafe db refresh
 cafe db backup
+php spark cafe:clean [--keep=emails] [--before=YYYY-MM-DD] [--include-cash-records] [--yes]
+cafe db clean
 cafe db restore writable/backups/<verified-file>.sql.gz
 cafe db restore-check
 cafe test
@@ -64,6 +66,10 @@ php spark inventory:reconcile
 cafe install-command
 cafe help
 ```
+
+For presentation cleanup, run `php spark migrate` and then `php spark cafe:clean` (or `cafe db clean`) in a quiet maintenance window with ordering and dispatch jobs stopped. The command requires typing `CLEAN` unless `--yes` is supplied and creates a database backup first. It removes order, payment, review, promotion-usage, notification, SMS/push delivery and queue history, and removes non-protected accounts (or deactivates accounts referenced by staff records). All administrators, the seeded `admin@jrmsu.edu.ph`, `cashier@jrmsu.edu.ph`, `rider@jrmsu.edu.ph`, `customer@jrmsu.edu.ph` accounts, and `--keep` email addresses are preserved. `--before=YYYY-MM-DD` limits only account selection, not transaction-history removal. The optional `--include-cash-records` also removes cash-count revisions, cash counts, daily inventory checks and on-call work entries; these records are otherwise retained.
+
+Cleanup keeps `products` and `ingredients` (including both stock balances), `categories`, `product_addons`, `product_allergens`, `allergens`, `product_recipes`, `ingredient_cost_history`, `promos` (only `used_count` is reset), `settings`, `seeder_runs`, `migrations`, `nutrition_search_cache`, `demo_nutrition_resets`, `audit_logs`, `inventory_movements`, `ingredient_movements`, `attendance_pay_rates`, `attendance_shifts` and `attendance_punches`. Ledger order references are detached and existing foreign keys may clear references to deleted users; stock and ledger quantities are never changed. Because historical sale movements remain while orders are removed, the existing `inventory:reconcile` order-reservation comparison can report a mismatch even when stock balances match the ledgers. Restore the database using `cafe db restore writable/backups/<file>` with the printed backup filename. The database backup does not contain uploaded avatar files; deleted account avatars are removed after the database commit.
 
 ## Fulfillment, payment, and order statuses
 

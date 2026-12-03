@@ -40,7 +40,7 @@ $defaultPaymentMode = $paymentModes[$defaultOrderType];
 
         <div class="row g-3">
             <?php foreach ($products as $product): ?>
-                <div class="col-sm-6 col-lg-4" data-product-column data-category-id="<?= esc($product['category_id'], 'attr') ?>">
+                <div class="col-6 col-md-4 col-xl-3" data-product-column data-category-id="<?= esc($product['category_id'], 'attr') ?>">
                     <article
                         class="product-card bg-white p-3 h-100"
                         data-product-card
@@ -53,7 +53,7 @@ $defaultPaymentMode = $paymentModes[$defaultOrderType];
                         data-product-image="<?= esc(product_image($product)['url'], 'attr') ?>"
                     >
                         <?php $image = product_image($product); ?>
-                        <img class="product-image rounded mb-3" src="<?= esc($image['url'], 'attr') ?>" alt="<?= esc($image['alt'], 'attr') ?>" width="800" height="600" loading="lazy" decoding="async" data-fallback-src="<?= esc($image['fallback'], 'attr') ?>">
+                        <img class="product-image pos-product-image rounded mb-3" src="<?= esc($image['url'], 'attr') ?>" alt="<?= esc($image['alt'], 'attr') ?>" width="480" height="360" loading="lazy" decoding="async" data-fallback-src="<?= esc($image['fallback'], 'attr') ?>">
                         <div class="d-flex justify-content-between gap-2">
                             <h2 class="h6 fw-bold mb-1"><?= esc($product['name']) ?></h2>
                             <span class="price text-nowrap"><?= !empty($product['bundle_quantity']) ? esc(\App\Services\BundlePricePolicy::label($product)) : format_price($product['price']) ?></span>

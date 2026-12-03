@@ -124,6 +124,23 @@ class ProductController extends BaseController
                 return redirect()->to('/admin/products')->withInput()->with('errors', $this->validator?->getErrors() ?: ['image' => 'The product image is invalid.']);
             }
             try {
+                if (extension_loaded('gd')) {
+                    // Keep the validated original in case GD fails while writing the temp file.
+                    $original = @file_get_contents($image->getTempName());
+                    if ($original !== false) {
+                        try {
+                            if (! \Config\Services::image()->withFile($image->getTempName())->resize(800, 600, true)->save($image->getTempName())) {
+                                throw new \RuntimeException('Unable to save the resized product image.');
+                            }
+                        } catch (Throwable $exception) {
+                            if (@file_put_contents($image->getTempName(), $original) !== strlen($original)) {
+                                throw new \RuntimeException('Unable to restore the original uploaded product image.', 0, $exception);
+                            }
+                            log_message('warning', 'Product image resize failed; keeping the original: {message}', ['message' => $exception->getMessage()]);
+                        }
+                        unset($original);
+                    }
+                }
                 $newImagePath = $media->store($image, 'products');
                 $data['image'] = $newImagePath;
             } catch (Throwable $exception) {
