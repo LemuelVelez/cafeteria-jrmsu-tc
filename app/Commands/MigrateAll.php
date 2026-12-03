@@ -99,6 +99,7 @@ class MigrateAll extends BaseCommand
         } catch (Throwable $e) {
             CLI::newLine();
             CLI::error('❌ Migration failed: ' . $e->getMessage());
+            CLI::error('   ' . $e->getFile() . ':' . $e->getLine());
             return EXIT_ERROR;
         }
     }
@@ -160,18 +161,12 @@ class MigrateAll extends BaseCommand
      */
     private function nativeParams(array $params): array
     {
-        $native = ['--all'];
-
-        for ($i = 0, $count = count($params); $i < $count; $i++) {
-            $value = (string) $params[$i];
-            if ($value === '--all' || $value === '-n' || $value === '--namespace') {
-                if (($value === '-n' || $value === '--namespace') && isset($params[$i + 1])) {
-                    $i++;
-                }
-                continue;
-            }
-
-            $native[] = $value;
+        // CodeIgniter passes CLI options as named keys, e.g. ['all' => null].
+        // Its native migrate command also expects named options, not argv tokens.
+        $native = ['all' => null];
+        $group = $params['g'] ?? CLI::getOption('g');
+        if (is_string($group) && $group !== '') {
+            $native['g'] = $group;
         }
 
         return $native;

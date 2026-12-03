@@ -9,7 +9,8 @@ class CreateSmsDispatchAttempts extends Migration
     public function up(): void
     {
         $this->db->query("ALTER TABLE sms_outbox MODIFY status ENUM('queued','sent','failed','skipped','unconfirmed') NOT NULL DEFAULT 'queued'");
-        $this->db->query("CREATE TABLE sms_dispatch_attempts (
+        // MySQL DDL can survive a failed migration before its history is recorded.
+        $this->db->query("CREATE TABLE IF NOT EXISTS sms_dispatch_attempts (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             sms_outbox_id BIGINT UNSIGNED NOT NULL,
             attempted_at DATETIME NOT NULL,
